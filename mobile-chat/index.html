@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#101322">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="MiniCPM Chat">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icon-180.png">
+    <link rel="stylesheet" href="/styles.css">
+    <title>MiniCPM Chat</title>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="MiniCPM Chat home">
+          <span class="brand-mark" aria-hidden="true">M</span>
+          <span class="brand-copy">
+            <strong>MiniCPM Chat</strong>
+            <span>Private, local inference</span>
+          </span>
+        </a>
+        <div class="header-actions">
+          <span class="model-status" id="model-status">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="status-text">Connecting</span>
+          </span>
+          <button class="icon-button install-button" id="install-button" type="button" hidden>
+            Add to Home
+          </button>
+          <button class="icon-button clear-button" id="clear-button" type="button" aria-label="Clear chat">
+            New chat
+          </button>
+        </div>
+      </header>
+
+      <aside class="install-hint" id="install-hint" hidden>
+        <span id="install-hint-text"></span>
+        <button class="hint-close" id="hint-close" type="button" aria-label="Dismiss">×</button>
+      </aside>
+
+      <main class="chat-scroll" id="chat-scroll">
+        <section class="chat-content" aria-label="Conversation">
+          <div class="welcome" id="welcome">
+            <div class="welcome-icon" aria-hidden="true">
+              <img src="/icon.svg" alt="">
+            </div>
+            <p class="eyebrow">ON-DEVICE AI</p>
+            <h1>A little brain.<br>Right in your pocket.</h1>
+            <p class="welcome-copy">Ask MiniCPM anything. Your messages run on this PC and stay in this chat.</p>
+            <div class="suggestions" aria-label="Try a prompt">
+              <button class="suggestion" type="button">Explain a tricky idea simply</button>
+              <button class="suggestion" type="button">Give me a quick writing prompt</button>
+            </div>
+          </div>
+          <div class="messages" id="messages" aria-live="polite" aria-relevant="additions text"></div>
+        </section>
+      </main>
+
+      <footer class="composer-wrap">
+        <form class="composer" id="chat-form">
+          <label class="visually-hidden" for="message-input">Message MiniCPM</label>
+          <textarea
+            id="message-input"
+            name="message"
+            rows="1"
+            maxlength="8000"
+            placeholder="Message MiniCPM…"
+            autocomplete="off"
+            enterkeyhint="send"
+            required
+          ></textarea>
+          <button class="send-button" id="send-button" type="submit" aria-label="Send message">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4.5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+            </svg>
+          </button>
+        </form>
+        <p class="composer-note">Runs on CPU · Short prompts work best</p>
+      </footer>
+    </div>
+
+    <script src="/app.js" defer></script>
+  </body>
+</html>
