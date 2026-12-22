@@ -12,7 +12,7 @@ llama-server \
   --host 0.0.0.0 \
   --port 8080 \
   --threads 1 \
-  --ctx-size 512 \
+  --ctx-size 1024 \
   --parallel 1
 ```
 
