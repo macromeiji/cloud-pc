@@ -1,0 +1,107 @@
+name: Import MiniCPM5-1B GGUF
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Download official Q4_K_M weights
+        id: model
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/minicpm5"
+          python3 - "$RUNNER_TEMP/minicpm5" "$GITHUB_OUTPUT" <<'PY'
+          import hashlib
+          import json
+          import pathlib
+          import sys
+          import urllib.parse
+          import urllib.request
+
+          model_id = "openbmb/MiniCPM5-1B-GGUF"
+          output_dir = pathlib.Path(sys.argv[1])
+          output_file = pathlib.Path(sys.argv[2])
+
+          def get_json(url):
+              request = urllib.request.Request(
+                  url, headers={"User-Agent": "cloud-pc-model-import"}
+              )
+              with urllib.request.urlopen(request, timeout=60) as response:
+                  return json.load(response)
+
+          metadata = get_json(f"https://huggingface.co/api/models/{model_id}")
+          if metadata.get("cardData", {}).get("license") != "apache-2.0":
+              raise RuntimeError("Upstream model metadata does not confirm Apache-2.0 licensing.")
+          revision = metadata["sha"]
+          tree = get_json(
+              f"https://huggingface.co/api/models/{model_id}/tree/{revision}"
+              "?recursive=true&expand=true"
+          )
+          files = sorted(
+              item["path"] for item in tree
+              if item.get("type") == "file"
+              and item["path"].lower().endswith(".gguf")
+              and "q4_k_m" in item["path"].lower()
+          )
+          if not files:
+              raise RuntimeError("No Q4_K_M GGUF weights found in the official model repository.")
+          if len({pathlib.PurePosixPath(name).name for name in files}) != len(files):
+              raise RuntimeError("GGUF files have duplicate names and cannot be safely released.")
+
+          for filename in files:
+              target = output_dir / pathlib.PurePosixPath(filename).name
+              url = (
+                  f"https://huggingface.co/{model_id}/resolve/{revision}/"
+                  f"{urllib.parse.quote(filename, safe='/')}?download=true"
+              )
+              request = urllib.request.Request(
+                  url, headers={"User-Agent": "cloud-pc-model-import"}
+              )
+              digest = hashlib.sha256()
+              size = 0
+              print(f"Downloading {filename}", flush=True)
+              with urllib.request.urlopen(request, timeout=120) as response, target.open("wb") as dest:
+                  while chunk := response.read(8 * 1024 * 1024):
+                      size += len(chunk)
+                      if size > 1_900_000_000:
+                          raise RuntimeError(f"{filename} exceeds the safe GitHub release asset limit.")
+                      digest.update(chunk)
+                      dest.write(chunk)
+              print(f"Downloaded {filename}: {size} bytes", flush=True)
+              with (output_dir / "SHA256SUMS").open("a", encoding="utf-8") as checksums:
+                  checksums.write(f"{digest.hexdigest()}  {target.name}\n")
+
+          with output_file.open("a", encoding="utf-8") as outputs:
+              outputs.write(f"revision={revision}\n")
+          PY
+
+      - name: Publish weights as a GitHub release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="minicpm5-1b-q4-${{ steps.model.outputs.revision }}"
+          files=("$RUNNER_TEMP"/minicpm5/*.gguf)
+          if [ ! -e "${files[0]}" ]; then
+            echo "No downloaded GGUF assets found." >&2
+            exit 1
+          fi
+          assets=("${files[@]}" "$RUNNER_TEMP/minicpm5/SHA256SUMS")
+          notes="Official OpenBMB MiniCPM5-1B Q4_K_M GGUF weights. Source revision: ${{ steps.model.outputs.revision }}. Licensed Apache-2.0. Verify downloads with SHA256SUMS."
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$tag" "${assets[@]}" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "MiniCPM5-1B Q4_K_M weights" \
+              --notes "$notes"
+          fi
